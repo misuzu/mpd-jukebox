@@ -101,6 +101,15 @@ class ConstraintTestCase(unittest.TestCase):
             album_candidate(ctx(Config(min_song_duration=9999)), album)
         )
 
+    def test_min_album_tracks(self):
+        uris = ('a/1.mp3', 'a/2.mp3', 'a/3.mp3')
+        album = Album('k', uris[0], uris, song('', artist='R').tags)
+        for minimum, picked in ((0, True), (3, True), (4, False)):
+            with self.subTest(minimum):
+                c = ctx(Config(mode=Mode.ALBUM, min_album_tracks=minimum))
+                candidate = album_candidate(c, album)
+                self.assertEqual(candidate is not None, picked)
+
     def test_last_played_map(self):
         self.assertEqual(
             dict(last_played_map({'a': '5', 'b': 'x'}, [('a', 9)])), {'a': 5}

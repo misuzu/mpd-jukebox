@@ -34,6 +34,7 @@ class SelectContext:
     last_played: Mapping[str, int]
     hated: frozenset[str]
     matches: Callable[[Subject], bool]
+    min_album_tracks: int = 0
 
 
 def make_context(
@@ -52,6 +53,7 @@ def make_context(
         last_played=last_played,
         hated=hated,
         matches=predicate(include, exclude),
+        min_album_tracks=cfg.min_album_tracks,
     )
 
 
@@ -119,8 +121,11 @@ def song_candidate(ctx: SelectContext, song: Song) -> Candidate | None:
 
 
 def album_candidate(ctx: SelectContext, album: Album) -> Candidate | None:
-    """Album mode checks last played on the first song, and the
-    expression on album tags; durations and hated songs are not checked."""
+    """Album mode checks the number of songs (`min_album_tracks`, §7.1),
+    last played on the first song, and the expression on album tags;
+    durations and hated songs are not checked."""
+    if len(album.uris) < ctx.min_album_tracks:
+        return None
     ok = played_before(
         ctx.last_played, album.first_uri, ctx.since
     ) and ctx.matches(

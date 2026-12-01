@@ -101,6 +101,7 @@ class Config:
     filter_exclude: str = ''
     min_song_duration: int = 0
     max_song_duration: int = 0
+    min_album_tracks: int = 0
     queue_length_song: int = 100
     queue_length_song_min: int = 10
     queue_length_album: int = 25

@@ -90,6 +90,8 @@ class ParseConfigTestCase(unittest.TestCase):
             {'albums': {'split_by_directory': 'yes'}},
             {'albums': {'compilations': 1}},
             {'albums': {'merge_discs': 'no'}},
+            {'jukebox': {'min_album_tracks': -1}},
+            {'jukebox': {'min_album_tracks': 1000}},
             {'state_file': 5},
         ]
         for raw in cases:
@@ -114,6 +116,9 @@ class ParseConfigTestCase(unittest.TestCase):
         self.assertNotEqual(fingerprint(a), fingerprint(e))
         f = parse_config({'albums': {'merge_discs': True}}).config
         self.assertNotEqual(fingerprint(a), fingerprint(f))
+        g = parse_config({'jukebox': {'min_album_tracks': 2}}).config
+        self.assertEqual(g.min_album_tracks, 2)
+        self.assertNotEqual(fingerprint(a), fingerprint(g))
 
 
 class ReadConfigFileTestCase(unittest.TestCase):

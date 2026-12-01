@@ -33,6 +33,7 @@ _JUKEBOX_KEYS = frozenset(
         'filter_exclude',
         'min_song_duration',
         'max_song_duration',
+        'min_album_tracks',
         'advanced',
     }
 )
@@ -176,6 +177,7 @@ def parse_config(raw: Mapping[str, Any]) -> Settings:
         filter_exclude=exclude_text,
         min_song_duration=_int(jukebox, 'min_song_duration', 0, 0, INT_MAX, j),
         max_song_duration=_int(jukebox, 'max_song_duration', 0, 0, INT_MAX, j),
+        min_album_tracks=_int(jukebox, 'min_album_tracks', 0, 0, 999, j),
         queue_length_song=_int(
             advanced, 'queue_length_song', 100, 10, 1000, a
         ),
@@ -240,6 +242,7 @@ def fingerprint(config: Config) -> str:
         'filter_exclude': config.filter_exclude,
         'min_song_duration': config.min_song_duration,
         'max_song_duration': config.max_song_duration,
+        'min_album_tracks': config.min_album_tracks,
         'album_group_tag': config.albums.group_tag,
         'album_use_mbid': config.albums.use_mbid,
         'album_unknown': config.albums.unknown,

@@ -119,6 +119,7 @@ last_played = 24            # hours before a song may play again, 0–5000
 ignore_hated = false        # skip songs with the sticker like = 0
 min_song_duration = 0       # seconds, exclusive; 0 = no limit
 max_song_duration = 0       # seconds, exclusive; 0 = no limit
+min_album_tracks = 0        # album mode: skip albums with fewer songs; 0 = no limit
 filter_include = ""         # e.g. "(Genre == 'Rock')"
 filter_exclude = ""         # e.g. "((Genre == 'Christmas') AND (Artist != 'Mariah'))"
 
@@ -154,7 +155,9 @@ discards the songs picked in advance at the next start, as myMPD does.
   plays are counted twice.
 - **Album mode** adds whole albums in disc and track order, and counts
   albums: with `queue_length = 2` and an empty queue, it adds two albums.
-  It ignores `playlist`, the song durations and `ignore_hated`. Like
+  It ignores `playlist`, the song durations and `ignore_hated`;
+  `min_album_tracks` skips albums with fewer songs, such as single loose
+  files. Like
   myMPD, it groups songs into albums by tags (MusicBrainz album ID, or
   AlbumArtist and Album), so stray copies of an album's songs elsewhere in
   the library are added with it. With `split_by_directory`, an album is

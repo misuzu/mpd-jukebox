@@ -301,7 +301,7 @@ AlbumSettings(group_tag, use_mbid, unknown, split_by_directory, compilations,
               merge_discs)                                   # §1.8, §7.1
 Config(mode, playlist, queue_length, last_played_hours, uniq_tag, ignore_hated,
        filter_include, filter_exclude, min_song_duration, max_song_duration,
-       queue_length_song, queue_length_song_min,
+       min_album_tracks, queue_length_song, queue_length_song_min,
        queue_length_album, queue_length_album_min,
        add_max, uniq_range, add_offset, last_played_count, write_stickers,
        albums: AlbumSettings)
@@ -748,6 +748,7 @@ filter_include = ""
 filter_exclude = ""
 min_song_duration = 0
 max_song_duration = 0
+min_album_tracks = 0       # album mode: albums with fewer songs are not picked (§7.1); 0 = no minimum
 
 [jukebox.advanced]         # myMPD globals and constants; rarely changed
 queue_length_song = 100
@@ -1120,6 +1121,17 @@ same suite, and `nix flake check` adds the VM test of §5.7.
     number and 129 albums gain discs; singles released as "CD 1" and "CD
     2" become one album, which seems right. `split_disc` is cached per
     Album tag.
+
+12. **Minimum album size** (`[jukebox] min_album_tracks`, 0 to 999,
+    default 0 for no minimum). In album mode, `album_candidate` skips
+    albums with fewer songs than this, counted in the album index, so
+    after `split_by_directory`, `compilations` and `merge_discs`. It keeps
+    out the one-song "albums" that loose files and stray copies form. It
+    is part of the fingerprint, so changing it discards the saved picks,
+    and like a strict filter it can leave a refill short on a small
+    library, which halts the jukebox. On a library of 58,000 songs with
+    all three album options on, a minimum of 2 leaves 4,952 of 7,436
+    albums, and 3 leaves 4,328.
 
 ### 7.2 Kept as in myMPD, on purpose
 
