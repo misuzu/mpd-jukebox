@@ -1,6 +1,6 @@
 [project]
 name = "mpd-jukebox"
-version = "0.1"
+version = "0.2"
 description = "Keeps MPD's queue filled with random songs or albums, like myMPD's jukebox"
 license = "MIT"
 

@@ -24,7 +24,7 @@ How it works, and how it differs from myMPD, is in [DESIGN.md](./DESIGN.md).
 With Python 3.11 or newer:
 
 ```sh
-pip install "git+https://github.com/misuzu/mpd-jukebox.git@v0.1#subdirectory=src"
+pip install "git+https://github.com/misuzu/mpd-jukebox.git@v0.2#subdirectory=src"
 ```
 
 On NixOS, use the [module](#nixos-module) instead.
@@ -186,7 +186,7 @@ discards the songs picked in advance at the next start, as myMPD does.
 
 ```nix
 # in your flake
-inputs.mpd-jukebox.url = "github:misuzu/mpd-jukebox/v0.1";
+inputs.mpd-jukebox.url = "github:misuzu/mpd-jukebox/v0.2";
 
 # in your NixOS configuration
 imports = [
