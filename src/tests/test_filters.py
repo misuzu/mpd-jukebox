@@ -41,12 +41,23 @@ class ParseTestCase(unittest.TestCase):
             "(Artist =~ '(')",
             '(prio >= x)',
             "(prio == '1')",
-            "(file contains 'x')",
             "(modified-since 'yesterday')",
             "(Artist == ')",
         ):
             with self.subTest(expression):
                 self.assertIsInstance(filters.parse(expression), Invalid)
+
+    def test_or_is_invalid(self):
+        for expression in (
+            "((base 'A') OR (base 'B'))",
+            "((Genre == 'x')) AND ((Title == 'a') OR (Title == 'b'))",
+        ):
+            with self.subTest(expression):
+                result = filters.parse(expression)
+                assert isinstance(result, Invalid)
+                self.assertIn('OR', result.reason)
+        # OR inside a value is fine.
+        self.assertIsInstance(filters.parse("(Title == 'A OR B')"), Filter)
 
     def test_fuzzy_is_unsupported(self):
         self.assertIsInstance(filters.parse("(Artist ~~ 'abba')"), Unsupported)
@@ -107,6 +118,16 @@ class EvaluateTestCase(unittest.TestCase):
         self.assertFalse(matches("(file == 'music/X.mp3')", s))
         self.assertTrue(matches("(base 'music')", s))
         self.assertFalse(matches("(base 'other')", s))
+
+    def test_file_string_operators(self):
+        # As in MPD's search: case and accents are ignored, except by ==.
+        s = subject(uri='Rock/Café/x.mp3')
+        self.assertTrue(matches("(file =~ '^(rock|jazz)/')", s))
+        self.assertFalse(matches("(file =~ '^jazz/')", s))
+        self.assertTrue(matches("(file !~ '^jazz/')", s))
+        self.assertTrue(matches("(file contains 'cafe')", s))
+        self.assertTrue(matches("(file starts_with 'rock/')", s))
+        self.assertTrue(matches("(file != 'x.mp3')", s))
 
     def test_dates_and_prio(self):
         s = subject(last_modified=1_700_000_000, added=100, prio=5)

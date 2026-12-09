@@ -298,7 +298,7 @@ PlayState: PLAY | PAUSE | STOP
 Status(state: PlayState, queue_length, song_id, song_uri, elapsed, duration, crossfade)
 
 AlbumSettings(group_tag, use_mbid, unknown, split_by_directory, compilations,
-              merge_discs)                                   # §1.8, §7.1
+              merge_discs, filter_songs)                     # §1.8, §7.1
 Config(mode, playlist, queue_length, last_played_hours, uniq_tag, ignore_hated,
        filter_include, filter_exclude, min_song_duration, max_song_duration,
        min_album_tracks, queue_length_song, queue_length_song_min,
@@ -765,6 +765,7 @@ unknown = false
 split_by_directory = false # an album is one folder (with discs): copies elsewhere are left out (§7.1)
 compilations = false       # songs without AlbumArtist, one folder, many artists: one album (§7.1)
 merge_discs = false        # "Album (CD 2)" and "Album - Disc 1" are discs of "Album" (§7.1)
+filter_songs = false       # album mode: the filters drop songs from albums (§7.1)
 ```
 
 `parse_config(raw: Mapping) -> Settings` is pure and raises `ConfigError`.
@@ -996,9 +997,16 @@ same suite, and `nix flake check` adds the VM test of §5.7.
 2. **Fuzzy `~~` is not implemented.** A filter that uses it is a config
    error, and the daemon refuses to start; myMPD would run the fuzzy match.
    Other syntax errors keep myMPD's behaviour: the filter is ignored and a
-   warning is logged.
+   warning is logged. Clauses joined with `OR` (which neither myMPD nor
+   MPD has) are such a syntax error: myMPD splits only at `) AND (` and
+   would read them as clauses with nonsense values that never match.
 3. **Filter details.** `file` takes MPD's `(file == 'uri')` syntax; myMPD's
-   parser cannot parse that form. Dates in `modified-since` and
+   parser cannot parse that form. Like MPD, `file` also takes the other
+   string operators (`!=`, `contains`, `starts_with`, `=~`, `!~`), which
+   ignore case and accents as for tags, as MPD's `search` does; `==` stays
+   exact. myMPD has `==` only. With a regular expression, `(file =~
+   '^(a|b)/')` matches songs under either of two folders, which `base`
+   alone cannot. Dates in `modified-since` and
    `added-since` are read as UTC, where myMPD uses local time. Unicode
    normalisation approximates utf8proc with NFKD, case folding and removal
    of combining marks.
@@ -1133,6 +1141,26 @@ same suite, and `nix flake check` adds the VM test of §5.7.
     library, which halts the jukebox. On a library of 58,000 songs with
     all three album options on, a minimum of 2 leaves 4,952 of 7,436
     albums, and 3 leaves 4,328.
+
+13. **Filtering songs of albums** (`[albums] filter_songs`, off by
+    default). In album mode myMPD checks the filters against an album's
+    merged tags (item 6) and adds or skips the album as a whole; `file`,
+    `base` and `prio` clauses are ignored for albums. So a filter cannot
+    drop the instrumental versions on a single, or the bonus karaoke
+    tracks of an album. With the option on, the filters are checked
+    against each song instead, with its own tags and URI, so `file` and
+    `base` work: an album keeps only the songs that pass, and one left
+    with none is skipped (`constraints.song_filter`, applied in
+    `build_albums`). The filtering comes after grouping, so
+    `split_by_directory` and the other album options see whole albums,
+    and albums are not checked again when picked. `min_album_tracks`
+    counts the songs left, the ones that would be added. The index is
+    built from MPD's whole library (`search_all`), not from a `search`
+    with `filter_include`, so both filters are evaluated locally. The
+    option is part of the fingerprint. On a library of 58,000 songs, a
+    `filter_exclude` for instrumental and karaoke versions under two
+    folders (`(file =~ '^(a|b)/') AND (Title =~ ...)`) drops 434 songs
+    from albums, and 20 albums that had nothing else.
 
 ### 7.2 Kept as in myMPD, on purpose
 

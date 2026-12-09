@@ -55,6 +55,7 @@ _ALBUM_KEYS = frozenset(
         'split_by_directory',
         'compilations',
         'merge_discs',
+        'filter_songs',
     }
 )
 
@@ -201,6 +202,7 @@ def parse_config(raw: Mapping[str, Any]) -> Settings:
             split_by_directory=_bool(album, 'split_by_directory', False, al),
             compilations=_bool(album, 'compilations', False, al),
             merge_discs=_bool(album, 'merge_discs', False, al),
+            filter_songs=_bool(album, 'filter_songs', False, al),
         ),
     )
 
@@ -249,6 +251,7 @@ def fingerprint(config: Config) -> str:
         'album_split_by_directory': config.albums.split_by_directory,
         'album_compilations': config.albums.compilations,
         'album_merge_discs': config.albums.merge_discs,
+        'album_filter_songs': config.albums.filter_songs,
     }
     encoded = json.dumps(fields, sort_keys=True).encode()
     return hashlib.sha256(encoded).hexdigest()

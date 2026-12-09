@@ -179,6 +179,46 @@ class BuildAlbumsTestCase(unittest.TestCase):
         (album,) = build_albums(songs, AlbumSettings()).values()
         self.assertEqual((album.last_modified, album.added), (7, 3))
 
+    def test_keep(self):
+        def studio(s: Song) -> bool:
+            return 'live' not in s.tags.get('title', ('',))[0]
+
+        songs = [
+            song('a/1.mp3', artist='R', album='A', track='1', title='x'),
+            song('a/2.mp3', artist='R', album='A', track='2', title='y'),
+            song(
+                'a/3.mp3',
+                artist='R',
+                album='A',
+                track='3',
+                title='x live',
+            ),
+            song('b/1.mp3', artist='S', album='B', title='z live'),
+        ]
+        (album,) = build_albums(songs, AlbumSettings(), studio).values()
+        self.assertEqual(album.uris, ('a/1.mp3', 'a/2.mp3'))
+        self.assertEqual(album.tags['title'], ('x', 'y'))
+
+    def test_keep_after_split_by_directory(self):
+        # The folder is picked from whole albums, then filtered: the
+        # three-song folder wins over a two-song copy elsewhere.
+        def studio(s: Song) -> bool:
+            return 'live' not in s.tags['title'][0]
+
+        def t(uri: str, title: str) -> Song:
+            return song(uri, artist='R', album='A', title=title)
+
+        songs = [
+            t('R/A/1.mp3', 'x'),
+            t('R/A/2.mp3', 'x live'),
+            t('R/A/3.mp3', 'y live'),
+            t('Copies/A/1.mp3', 'x'),
+            t('Copies/A/2.mp3', 'y'),
+        ]
+        settings = AlbumSettings(split_by_directory=True)
+        (album,) = build_albums(songs, settings, studio).values()
+        self.assertEqual(album.uris, ('R/A/1.mp3',))
+
 
 class SplitByDirectoryTestCase(unittest.TestCase):
     SPLIT = AlbumSettings(split_by_directory=True)

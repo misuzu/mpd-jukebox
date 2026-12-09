@@ -24,6 +24,7 @@ from .constraints import (
     make_context,
     needed_tags,
     song_candidate,
+    song_filter,
     uniq_context,
 )
 from .model import DATABASE, Album, Config, Entry, Mode, Song
@@ -260,7 +261,12 @@ class Refiller:
             if len(batch) < WINDOW:
                 break
             start += WINDOW
-        index = build_albums(songs, self.settings.config.albums)
+        settings = self.settings
+        index = build_albums(
+            songs,
+            settings.config.albums,
+            song_filter(settings.config, settings.include, settings.exclude),
+        )
         if generation >= self._albums_generation:
             self.albums = index
             self._albums_generation = generation

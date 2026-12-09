@@ -13,6 +13,7 @@ from mpd_jukebox.constraints import (
     needed_tags,
     played_before,
     song_candidate,
+    song_filter,
     uniq_context,
 )
 from mpd_jukebox.filters import Filter, parse
@@ -109,6 +110,30 @@ class ConstraintTestCase(unittest.TestCase):
                 c = ctx(Config(mode=Mode.ALBUM, min_album_tracks=minimum))
                 candidate = album_candidate(c, album)
                 self.assertEqual(candidate is not None, picked)
+
+    def test_song_filter(self):
+        on = Config(mode=Mode.ALBUM, albums=AlbumSettings(filter_songs=True))
+        exclude = flt("(file =~ '^j/') AND (Title contains 'live')")
+        self.assertIsNone(song_filter(on, None, None))
+        self.assertIsNone(song_filter(Config(), None, exclude))
+        off = replace(on, albums=AlbumSettings())
+        self.assertIsNone(song_filter(off, None, exclude))
+        keep = song_filter(on, None, exclude)
+        assert keep is not None
+        self.assertTrue(keep(song('j/1.mp3', title='Song')))
+        self.assertFalse(keep(song('j/2.mp3', title='Song (Live)')))
+        self.assertTrue(keep(song('k/2.mp3', title='Song (Live)')))
+
+    def test_filter_songs_skips_the_album_check(self):
+        # The songs were filtered in the index; the album's merged tags
+        # are not checked again.
+        uris = ('a/1.mp3', 'a/2.mp3')
+        album = Album('k', uris[0], uris, song('', artist='R').tags)
+        exclude = flt("(Artist == 'r')")
+        on = Config(mode=Mode.ALBUM, albums=AlbumSettings(filter_songs=True))
+        self.assertIsNotNone(album_candidate(ctx(on, exclude=exclude), album))
+        off = Config(mode=Mode.ALBUM)
+        self.assertIsNone(album_candidate(ctx(off, exclude=exclude), album))
 
     def test_last_played_map(self):
         self.assertEqual(

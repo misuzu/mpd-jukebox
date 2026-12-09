@@ -597,6 +597,34 @@ class RefillerTestCase(unittest.IsolatedAsyncioTestCase):
         await refiller.refill(io, effect, 1000)
         self.assertIs(refiller._album_of(index), refiller._album_of(index))
 
+    async def test_filter_songs_in_album_mode(self):
+        def t(uri, title, n):
+            return track(uri, artist='R', album='S', title=title, track=n)
+
+        fake = FakeMPD(
+            [
+                t('J/S/1.mp3', 'Song', '1'),
+                t('J/S/2.mp3', 'Song (live)', '2'),
+                t('J/O/1.mp3', 'Other (live)', '1'),
+            ]
+        )
+        exclude = "(file =~ '^j/') AND (Title contains 'live')"
+        settings = parse_config(
+            {
+                'jukebox': {'mode': 'album', 'filter_exclude': exclude},
+                'albums': {'filter_songs': True},
+            }
+        )
+        refiller = Refiller(settings, _NoHistory(), seed=lambda: 1)
+        io = MpdIO(fake)
+        index = await refiller.album_index(io)
+        (album,) = index.values()
+        self.assertEqual(album.uris, ('J/S/1.mp3',))
+        effect = core.StartRefill(Mode.ALBUM, (), 1, 0)
+        result = await refiller.refill(io, effect, 1000)
+        assert isinstance(result, core.RefillDone)
+        self.assertEqual([e.key for e in result.entries], [album.key])
+
     async def test_no_history(self):
         self.assertEqual(await NoHistory().recent(5), ())
         self.assertEqual(await NoHistory().history(), ())

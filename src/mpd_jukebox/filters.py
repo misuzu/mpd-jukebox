@@ -112,7 +112,14 @@ class _UnsupportedError(Exception):
     pass
 
 
+# Clauses joined with OR: myMPD (and MPD) have no OR, and splitting on
+# `) AND (` alone would turn them into clauses with nonsense values.
+_OR = re.compile(r'\)\s+OR\s+\(')
+
+
 def parse(expression: str) -> ParseResult:
+    if _OR.search(expression):
+        return Invalid('OR is not supported, only AND')
     try:
         clauses = tuple(
             _parse_clause(token.strip('() '))
@@ -171,10 +178,6 @@ def _parse_op(kind: Kind, name: str) -> Op:
         if name != '>=':
             raise _ParseError(f'prio needs >=, not {name!r}')
         return Op.GREATER_EQUAL
-    if kind is Kind.FILE:
-        if name != '==':
-            raise _ParseError(f'file needs ==, not {name!r}')
-        return Op.EQUAL
     op = _TAG_OPS.get(name)
     if op is None:
         raise _ParseError(f'unknown operator {name!r}')
@@ -260,7 +263,11 @@ def _clause_matches(clause: Clause, subject: Subject) -> bool:
         case Kind.ADDED_SINCE:
             return clause.number <= subject.added
         case Kind.FILE:
-            return subject.uri is None or subject.uri == clause.value
+            if subject.uri is None:
+                return True
+            if clause.op is Op.EQUAL:
+                return subject.uri == clause.value
+            return _match(normalize(subject.uri), clause)
         case Kind.BASE:
             return subject.uri is None or subject.uri.startswith(clause.value)
         case Kind.PRIO:

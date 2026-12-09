@@ -52,6 +52,7 @@ class ParseConfigTestCase(unittest.TestCase):
                     'split_by_directory': True,
                     'compilations': True,
                     'merge_discs': True,
+                    'filter_songs': True,
                 },
             }
         )
@@ -63,6 +64,7 @@ class ParseConfigTestCase(unittest.TestCase):
         self.assertTrue(cfg.albums.split_by_directory)
         self.assertTrue(cfg.albums.compilations)
         self.assertTrue(cfg.albums.merge_discs)
+        self.assertTrue(cfg.albums.filter_songs)
         self.assertTrue(cfg.write_stickers)
         self.assertIsInstance(settings.include, Filter)
         self.assertIsInstance(settings.exclude, Filter)
@@ -119,6 +121,8 @@ class ParseConfigTestCase(unittest.TestCase):
         g = parse_config({'jukebox': {'min_album_tracks': 2}}).config
         self.assertEqual(g.min_album_tracks, 2)
         self.assertNotEqual(fingerprint(a), fingerprint(g))
+        h = parse_config({'albums': {'filter_songs': True}}).config
+        self.assertNotEqual(fingerprint(a), fingerprint(h))
 
 
 class ReadConfigFileTestCase(unittest.TestCase):

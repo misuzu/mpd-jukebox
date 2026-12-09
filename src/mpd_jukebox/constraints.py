@@ -45,6 +45,13 @@ def make_context(
     last_played: Mapping[str, int],
     hated: frozenset[str],
 ) -> SelectContext:
+    """With `filter_songs` in album mode the filters were applied to the
+    songs of each album when the index was built (`song_filter`), so
+    albums are not checked again."""
+    if cfg.mode is Mode.ALBUM and cfg.albums.filter_songs:
+        matches: Callable[[Subject], bool] = _always
+    else:
+        matches = predicate(include, exclude)
     return SelectContext(
         uniq_tag=cfg.uniq_tag,
         min_duration=cfg.min_song_duration,
@@ -52,8 +59,36 @@ def make_context(
         since=now - cfg.last_played_hours * 3600,
         last_played=last_played,
         hated=hated,
-        matches=predicate(include, exclude),
+        matches=matches,
         min_album_tracks=cfg.min_album_tracks,
+    )
+
+
+def _always(subject: Subject) -> bool:
+    return True
+
+
+def song_filter(
+    cfg: Config, include: Filter | None, exclude: Filter | None
+) -> Callable[[Song], bool] | None:
+    """The filters as a test of a song's tags and URI, for an album index
+    with `filter_songs` in album mode (§7.1); None if songs are not
+    filtered."""
+    if not (cfg.mode is Mode.ALBUM and cfg.albums.filter_songs):
+        return None
+    if include is None and exclude is None:
+        return None
+    check = predicate(include, exclude)
+
+    def keep(song: Song) -> bool:
+        return check(song_subject(song))
+
+    return keep
+
+
+def song_subject(song: Song) -> Subject:
+    return Subject(
+        song.tags, song.uri, song.prio, song.last_modified, song.added
     )
 
 
@@ -105,15 +140,7 @@ def song_candidate(ctx: SelectContext, song: Song) -> Candidate | None:
         duration_ok(song.duration, ctx.min_duration, ctx.max_duration)
         and played_before(ctx.last_played, song.uri, ctx.since)
         and song.uri not in ctx.hated
-        and ctx.matches(
-            Subject(
-                song.tags,
-                song.uri,
-                song.prio,
-                song.last_modified,
-                song.added,
-            )
-        )
+        and ctx.matches(song_subject(song))
     )
     if not ok:
         return None

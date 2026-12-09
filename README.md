@@ -138,6 +138,7 @@ unknown = false             # songs without an Album tag form "Unknown Album"
 split_by_directory = false  # an album is one folder; copies elsewhere are left out
 compilations = false        # no AlbumArtist, one folder, many artists: one album
 merge_discs = false         # "Album (CD 1)", "Album - Disc 2": one album "Album"
+filter_songs = false        # album mode: the filters drop songs from albums
 ```
 
 ```sh
@@ -157,7 +158,12 @@ discards the songs picked in advance at the next start, as myMPD does.
   albums: with `queue_length = 2` and an empty queue, it adds two albums.
   It ignores `playlist`, the song durations and `ignore_hated`;
   `min_album_tracks` skips albums with fewer songs, such as single loose
-  files. Like
+  files. The filters see an album's tags from all its songs and keep or
+  skip it as a whole; `file`, `base` and `prio` do nothing there. With
+  `filter_songs`, they are checked against each song instead, and an
+  album keeps only the songs that pass, such as an album without its
+  live bonus tracks; `min_album_tracks` then counts the songs left.
+  Like
   myMPD, it groups songs into albums by tags (MusicBrainz album ID, or
   AlbumArtist and Album), so stray copies of an album's songs elsewhere in
   the library are added with it. With `split_by_directory`, an album is
@@ -175,9 +181,11 @@ discards the songs picked in advance at the next start, as myMPD does.
   "Album [Disc 2]", "Album - Disc Three", "Album CD2 Bonus Disc") form one
   album "Album". Volumes and parts stay separate.
 - **Filters** use myMPD's subset of MPD's filter syntax: clauses joined
-  with `AND`, each `(TAG OP 'value')` with `==`, `!=`, `contains`,
-  `starts_with`, `=~` or `!~` (regular expressions). `any`, `file ==`,
-  `base`, `modified-since`, `added-since` and `prio >=` also work.
+  with `AND` (there is no `OR`), each `(TAG OP 'value')` with `==`, `!=`,
+  `contains`, `starts_with`, `=~` or `!~` (regular expressions). `any`,
+  `file` (with the same operators), `base`, `modified-since`,
+  `added-since` and `prio >=` also work. A regular expression stands in
+  for `OR`: `(file =~ '^(Rock|Metal)/')`, `(Title =~ 'live|demo')`.
   Comparisons ignore case and accents. A filter that doesn't parse is
   ignored with a warning, as in myMPD. Fuzzy matching (`~~`) is not
   supported and is an error.

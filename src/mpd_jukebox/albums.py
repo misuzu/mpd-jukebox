@@ -3,7 +3,7 @@
 import itertools
 import posixpath
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from types import MappingProxyType
 
 from .model import Album, AlbumSettings, Song
@@ -206,7 +206,9 @@ def album_of(albums: Mapping[str, Album]) -> Mapping[str, str]:
 
 
 def build_albums(
-    songs: Iterable[Song], settings: AlbumSettings
+    songs: Iterable[Song],
+    settings: AlbumSettings,
+    keep: Callable[[Song], bool] | None = None,
 ) -> Mapping[str, Album]:
     """Group songs into albums, keyed and ordered by album key.
 
@@ -224,6 +226,10 @@ def build_albums(
     With `compilations`, songs of untagged compilations get the key of
     their compilation (`compilation_keys`) instead of their own.
 
+    With `keep` (`filter_songs`), an album has only the songs it accepts,
+    tested after grouping, so the options above see whole albums; an album
+    left with no songs is skipped.
+
     The grouping uses local dicts for speed; nothing outside is mutated.
     """
     songs = list(songs)
@@ -237,16 +243,19 @@ def build_albums(
         key = compiled.get(song.uri) or album_key(song.tags, settings)
         if key is not None:
             groups.setdefault(key, []).append(song)
-    if settings.split_by_directory:
-        return MappingProxyType(
-            {
-                key: _album(key, _main_part(groups[key]), by_directory=True)
-                for key in sorted(groups)
-            }
+    albums: dict[str, Album] = {}
+    for key in sorted(groups):
+        members = groups[key]
+        if settings.split_by_directory:
+            members = _main_part(members)
+        if keep is not None:
+            members = [s for s in members if keep(s)]
+            if not members:
+                continue
+        albums[key] = _album(
+            key, members, by_directory=settings.split_by_directory
         )
-    return MappingProxyType(
-        {key: _album(key, groups[key]) for key in sorted(groups)}
-    )
+    return MappingProxyType(albums)
 
 
 def _main_part(songs: list[Song]) -> list[Song]:
