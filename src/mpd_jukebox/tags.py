@@ -152,8 +152,22 @@ def number(value: str | None) -> int:
     return int(head) if head.isdigit() else 0
 
 
+_DISC_WORDS = {
+    'one': 1,
+    'two': 2,
+    'three': 3,
+    'four': 4,
+    'five': 5,
+    'six': 6,
+    'seven': 7,
+    'eight': 8,
+    'nine': 9,
+    'ten': 10,
+}
 _DISC = (
-    r'(?<!\w)(?:cd|dis[ck])\s*\.?\s*(\d{1,2})(?:\s*(?:of|/)\s*\d{1,2})?(?!\w)'
+    r'(?<!\w)(?:cd|dis[ck])\s*\.?\s*'
+    rf'(\d{{1,2}}|{"|".join(_DISC_WORDS)})'
+    r'(?:\s*(?:of|/)\s*\d{1,2})?(?!\w)'
 )
 _SEP = r'[-–:,／]'
 # Tried in order; the first that matches wins.
@@ -191,7 +205,8 @@ def split_disc(album: str) -> tuple[str, int]:
     the disc number, 0 for none (§7.1). For example `("Album", 2)` for
     "Album (CD 2)", "Album [Disc 2 of 3]", "Album - Disc 2", "Album CD2
     Bonus Disc" or "Album (CD2 - Live)", and `("Album (Mixed by X)", 2)`
-    for "Album CD2 (Mixed by X)". Only CD, Disc and Disk count: volumes
+    for "Album CD2 (Mixed by X)". The number may be a word from one to
+    ten: "Album (Disc Two)". Only CD, Disc and Disk count: volumes
     and parts are separate albums. A disc inside a bracket that does not
     start with it or follow a separator ("[ABC CD8]", a catalogue number,
     or "(single CD1)") is left alone, and so is a tag that is nothing but
@@ -202,7 +217,8 @@ def split_disc(album: str) -> tuple[str, int]:
             rest = album[: match.start()] + ' ' + album[match.end() :]
             base = _BRACKET_SPACE.sub('', ' '.join(rest.split()))
             if base and _balanced(removed) and _balanced(base):
-                return base, int(match.group(1))
+                disc = match.group(1).lower()
+                return base, _DISC_WORDS.get(disc) or int(disc)
     return album, 0
 
 

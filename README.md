@@ -172,7 +172,7 @@ discards the songs picked in advance at the next start, as myMPD does.
   numbers form one album, as if tagged AlbumArtist "Various Artists".
   Tagging AlbumArtist is still the better fix where you can.
   With `merge_discs`, discs tagged as separate albums ("Album (CD 1)",
-  "Album [Disc 2]", "Album - Disc 3", "Album CD2 Bonus Disc") form one
+  "Album [Disc 2]", "Album - Disc Three", "Album CD2 Bonus Disc") form one
   album "Album". Volumes and parts stay separate.
 - **Filters** use myMPD's subset of MPD's filter syntax: clauses joined
   with `AND`, each `(TAG OP 'value')` with `==`, `!=`, `contains`,

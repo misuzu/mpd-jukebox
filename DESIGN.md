@@ -1095,7 +1095,8 @@ same suite, and `nix flake check` adds the VM test of §5.7.
     has its own key and album mode adds one disc. With the option on, the
     album key uses the Album tag without its disc number
     (`tags.split_disc`). Only CD, Disc and Disk followed by a number
-    count; volumes and parts name separate releases. The rules, tried in
+    count, in digits or as a word from one to ten ("Album (Disc Two)");
+    volumes and parts name separate releases. The rules, tried in
     order:
     1. a bracket holding only the disc goes: "Album (CD 2)", "Album [Disc
        2 of 3]";

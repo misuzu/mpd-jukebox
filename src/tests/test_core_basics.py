@@ -508,6 +508,9 @@ class MergeDiscsTestCase(unittest.TestCase):
             'Album : CD 1 Subtitle': ('Album', 1),
             'Album (CD1 - Subtitle)': ('Album', 1),
             'Album (Deluxe Edition: Disc 2)': ('Album (Deluxe Edition)', 2),
+            'Album (Disc One)': ('Album', 1),
+            'Album - Disc Three': ('Album', 3),
+            'Album CD ten': ('Album', 10),
             # Left alone.
             'Album': ('Album', 0),
             'Album Vol. 2': ('Album Vol. 2', 0),
@@ -518,6 +521,7 @@ class MergeDiscsTestCase(unittest.TestCase):
             'CD 1': ('CD 1', 0),
             'Discovery': ('Discovery', 0),
             'Disco 2000': ('Disco 2000', 0),
+            'Album Disc Oneness': ('Album Disc Oneness', 0),
         }
         for album, expected in cases.items():
             with self.subTest(album):
