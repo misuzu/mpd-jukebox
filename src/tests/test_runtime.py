@@ -3,15 +3,17 @@ import os
 import tempfile
 import unittest
 from dataclasses import replace
+from unittest import mock
 
 from mpd.base import CommandError
+from mpd.base import ConnectionError as MpdConnectionError
 
 from mpd_jukebox import jukebox as core
 from mpd_jukebox.config import Settings, fingerprint, parse_config
 from mpd_jukebox.connection import Connection
 from mpd_jukebox.model import Entry, Mode
 from mpd_jukebox.mpd_io import FatalMpdError, MpdIO
-from mpd_jukebox.runtime import Refiller, Runtime
+from mpd_jukebox.runtime import NoHistory, Refiller, Runtime, connect_client
 from mpd_jukebox.store import Store, load_migrations
 
 from .fake_mpd import FakeMPD, error, track
@@ -324,6 +326,35 @@ class RuntimeTestCase(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(runtime.state.jukebox_queue), 25)
         self.assertFalse(runtime.refiller.albums_current)
 
+    async def test_album_pick_missing_from_the_index(self):
+        fake = FakeMPD(albums(30))
+        raw = {'jukebox': {'mode': 'album'}}
+        runtime, _ = await self.start(fake, raw)
+        await wait_for(lambda: len(runtime.state.jukebox_queue) == 25)
+        assert runtime.refiller.albums is not None
+        entries = (Entry('not-in-index', 1, 'x'),)
+        intact = await runtime._albums_intact(
+            MpdIO(fake), runtime.refiller.albums, entries
+        )
+        self.assertFalse(intact)
+
+    async def test_connection_lost_during_refill_reconnects(self):
+        fake = FakeMPD(library(150))
+        original = Refiller.refill
+        calls = []
+
+        async def refill(self, io, effect, now):
+            calls.append(effect)
+            if len(calls) == 1:
+                raise MpdConnectionError('Connection lost')
+            return await original(self, io, effect, now)
+
+        with mock.patch.object(Refiller, 'refill', refill):
+            runtime, _ = await self.start(fake)
+            await wait_for(lambda: fake.state == 'play')
+        self.assertGreaterEqual(len(self.connects), 2)
+        self.assertFalse(runtime.state.halted)
+
     async def test_include_filter_and_playlist_sources(self):
         lib = library(150) + [
             track(f'r{i}.mp3', artist=f'R{i}', genre='Rock')
@@ -521,14 +552,10 @@ class RefillerTestCase(unittest.IsolatedAsyncioTestCase):
         fake = FakeMPD(library(25))
         settings = Settings(config=replace(parse_config({}).config))
         refiller = Refiller(settings, _NoHistory(), seed=lambda: 3)
-        old = runtime_module.WINDOW
-        runtime_module.WINDOW = 10
-        try:
+        with mock.patch.object(runtime_module, 'WINDOW', 10):
             effect = core.StartRefill(settings.config.mode, (), 20, 0)
             result = await refiller.refill(MpdIO(fake), effect, 1000)
             index = await refiller.album_index(MpdIO(FakeMPD(albums(5))))
-        finally:
-            runtime_module.WINDOW = old
         assert isinstance(result, core.RefillDone)
         self.assertEqual(len(result.entries), 20)
         self.assertEqual(fake.commands.count('search'), 3)
@@ -569,6 +596,17 @@ class RefillerTestCase(unittest.IsolatedAsyncioTestCase):
         # The URI map is built once per index.
         await refiller.refill(io, effect, 1000)
         self.assertIs(refiller._album_of(index), refiller._album_of(index))
+
+    async def test_no_history(self):
+        self.assertEqual(await NoHistory().recent(5), ())
+        self.assertEqual(await NoHistory().history(), ())
+
+    async def test_connect_client(self):
+        client = mock.Mock(connect=mock.AsyncMock())
+        with mock.patch('mpd_jukebox.runtime.MPDClient', return_value=client):
+            result = await connect_client(Connection('h', 6601))
+        self.assertIs(result, client)
+        client.connect.assert_awaited_once_with('h', 6601)
 
 
 class _NoHistory:

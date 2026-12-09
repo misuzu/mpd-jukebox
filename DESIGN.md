@@ -926,8 +926,8 @@ wrong one: the service exits with 78, stays failed and is not restarted.
 
 ## 6. Testing
 
-`unittest` test cases run by pytest, which also runs mypy, ruff (lint and
-format) and coverage, with `--cov-fail-under=95`. The package build runs the
+`unittest` test cases run by pytest, which also runs ty, ruff (lint and
+format) and coverage, with `--cov-fail-under=100`. The package build runs the
 same suite, and `nix flake check` adds the VM test of §5.7.
 
 - **Core.** Plain unit tests over the data, with no mocks:

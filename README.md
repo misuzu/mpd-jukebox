@@ -236,7 +236,7 @@ The module doesn't turn on MPD's consume mode; do that once with
 
 ```sh
 nix develop
-cd src && python -m pytest    # tests, mypy, ruff and coverage
+cd src && python -m pytest    # tests, ty, ruff and coverage
 nix build                     # the package (runs the tests too)
 nix flake check               # also the NixOS module's VM test, on Linux
 ```

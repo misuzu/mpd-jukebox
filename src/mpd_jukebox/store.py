@@ -4,7 +4,7 @@ import contextlib
 import importlib.resources
 import os
 import urllib.parse
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 
 import aiosqlite
 
@@ -55,7 +55,7 @@ class Store:
         await self._db.close()
 
     @contextlib.asynccontextmanager
-    async def _transaction(self) -> AsyncIterator[None]:
+    async def _transaction(self) -> AsyncGenerator[None]:
         await self._db.execute('BEGIN IMMEDIATE')
         try:
             yield

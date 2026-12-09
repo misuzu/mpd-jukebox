@@ -27,15 +27,16 @@ Everything runs inside the dev shell. Python tooling runs from `src/`.
 ```sh
 nix develop                       # or direnv (.envrc)
 cd src
-pytest -q                         # tests + mypy + ruff (lint and format check) + coverage
+pytest -q                         # tests + ty + ruff (lint and format check) + coverage
 ruff format . && ruff check --fix .
 nix build                         # the package; its check phase runs the same suite
 nix build .#checks.x86_64-linux.nixos-module -L   # the VM test (Linux, needs KVM)
 nix flake check -L                # everything, as CI does
 ```
 
-- `pytest` is configured in `src/pyproject.toml` to also run mypy and ruff
-  and to fail under 95 % coverage. A lint or type error is a test failure.
+- `pytest` is configured in `src/pyproject.toml` to also run ty (type
+  checks) and ruff and to fail under 100 % coverage. A lint or type error,
+  or an untested line, is a test failure.
 - The flake only sees files tracked by git. `git add` new files before any
   `nix build` or `nix flake check`, or they are silently missing.
 - Format Nix files with `nixfmt` (in the dev shell): `nixfmt flake.nix

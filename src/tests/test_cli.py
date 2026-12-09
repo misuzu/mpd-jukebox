@@ -1,13 +1,16 @@
 import asyncio
+import logging
 import os
 import tempfile
 import unittest
+from typing import cast
 from unittest import mock
 
 from click.testing import CliRunner
 
 from mpd_jukebox.cli import EX_CONFIG, main
 from mpd_jukebox.model import Entry
+from mpd_jukebox.runtime import Runtime
 from mpd_jukebox.store import Store, load_migrations
 
 from .fake_mpd import FakeMPD, track
@@ -75,6 +78,22 @@ class CliTestCase(unittest.TestCase):
         result = self.invoke(['--config', path, 'check'])
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertIn('song mode, MPD at /run/mpd/socket', result.output)
+
+    def test_config_warnings_are_logged(self):
+        path = self.config('[jukebox]\nfilter_include = "(broken"\n')
+        with self.assertLogs('mpd_jukebox.cli', 'WARNING') as logs:
+            result = self.invoke(['--config', path, 'check'])
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn('filter_include', logs.output[0])
+
+    def test_debug(self):
+        loggers = [logging.getLogger(n) for n in ('mpd_jukebox', 'mpd')]
+        for logger in loggers:
+            self.addCleanup(logger.setLevel, logger.level)
+        result = self.invoke(['--debug', 'check'])
+        self.assertEqual(result.exit_code, 0, result.output)
+        for logger in loggers:
+            self.assertEqual(logger.level, logging.DEBUG)
 
     def test_check_rejects_bad_config(self):
         path = self.config('[mpd]\npassword = "a"\npassword_file = "/p"\n')
@@ -224,7 +243,7 @@ class CliTestCase(unittest.TestCase):
         async def check():
             loop = asyncio.get_running_loop()
             with mock.patch.object(loop, 'add_signal_handler') as add:
-                cli._install_signals(Fake())  # type: ignore[arg-type]
+                cli._install_signals(cast(Runtime, Fake()))
             self.assertEqual(add.call_count, 3)
 
         asyncio.run(check())

@@ -163,17 +163,19 @@ class MpdIOTestCase(unittest.IsolatedAsyncioTestCase):
 
     async def test_sticker_errors(self):
         class Broken(FakeMPD):
-            async def sticker_get(self, *args):
+            async def sticker_get(self, kind: str, uri: str, name: str) -> str:
                 return 'not a number'
 
-            async def sticker_set(self, *args):
+            async def sticker_set(
+                self, kind: str, uri: str, name: str, value: str
+            ):
                 raise error(52, 'sticker', 'disk full')
 
         with self.assertLogs('mpd_jukebox.mpd_io', 'WARNING'):
             await MpdIO(Broken([])).record_play_stickers('a', 1)
 
         class Unknown(FakeMPD):
-            async def sticker_get(self, *args):
+            async def sticker_get(self, kind: str, uri: str, name: str) -> str:
                 raise error(5, 'sticker', 'unknown command')
 
         with self.assertLogs('mpd_jukebox.mpd_io', 'WARNING'):

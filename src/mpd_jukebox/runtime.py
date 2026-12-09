@@ -62,7 +62,9 @@ Connect = Callable[[Connection], Awaitable[Any]]
 
 
 async def connect_client(connection: Connection) -> Any:
-    client = MPDClient()
+    # Any: python-mpd2 adds its commands dynamically, which type checkers
+    # cannot follow.
+    client: Any = MPDClient()
     await client.connect(connection.host, connection.port)
     return client
 

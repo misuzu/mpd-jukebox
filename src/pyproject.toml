@@ -16,8 +16,8 @@ dependencies = [
 dev = [
   "pytest",
   "pytest-cov",
-  "pytest-mypy",
   "pytest-ruff",
+  "pytest-ty",
 ]
 
 [project.scripts]
@@ -40,10 +40,8 @@ skip_covered = true
 skip_empty = true
 show_missing = true
 
-[tool.mypy]
-check_untyped_defs = true
-ignore_missing_imports = true
-warn_return_any = true
+[tool.ty.environment]
+python-version = "3.11"
 
 [tool.ruff]
 line-length = 79
@@ -64,9 +62,9 @@ addopts = [
   "-p pytest_cov",
   "--no-cov-on-fail",
   "--cov=mpd_jukebox",
-  "--cov-fail-under=95",
+  "--cov-fail-under=100",
 
-  "--mypy",
+  "--ty",
 
   "--ruff",
   "--ruff-format",
