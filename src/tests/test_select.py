@@ -33,7 +33,7 @@ from .helpers import song
 NOW = 1_000_000
 
 
-def ctx(cfg=None, include=None, exclude=None, last_played=None, hated=()):
+def ctx(cfg=None, include=None, exclude=(), last_played=None, hated=()):
     return make_context(
         cfg or Config(),
         include,
@@ -77,7 +77,7 @@ class ConstraintTestCase(unittest.TestCase):
             'too long': ctx(Config(max_song_duration=100)),
             'recent': ctx(last_played={'a.mp3': NOW - 3600}),
             'hated': ctx(hated={'a.mp3'}),
-            'excluded': ctx(exclude=flt("(Genre == 'rock')")),
+            'excluded': ctx(exclude=(flt("(Genre == 'rock')"),)),
             'not included': ctx(include=flt("(Genre == 'pop')")),
         }
         for name, c in cases.items():
@@ -95,7 +95,7 @@ class ConstraintTestCase(unittest.TestCase):
             album_candidate(ctx(last_played={'a/1.mp3': NOW}), album)
         )
         self.assertIsNone(
-            album_candidate(ctx(exclude=flt("(Artist == 'r')")), album)
+            album_candidate(ctx(exclude=(flt("(Artist == 'r')"),)), album)
         )
         # Durations do not apply to albums.
         self.assertIsNotNone(
@@ -113,8 +113,8 @@ class ConstraintTestCase(unittest.TestCase):
 
     def test_song_filter(self):
         on = Config(mode=Mode.ALBUM, albums=AlbumSettings(filter_songs=True))
-        exclude = flt("(file =~ '^j/') AND (Title contains 'live')")
-        self.assertIsNone(song_filter(on, None, None))
+        exclude = (flt("(file =~ '^j/') AND (Title contains 'live')"),)
+        self.assertIsNone(song_filter(on, None, ()))
         self.assertIsNone(song_filter(Config(), None, exclude))
         off = replace(on, albums=AlbumSettings())
         self.assertIsNone(song_filter(off, None, exclude))
@@ -129,7 +129,7 @@ class ConstraintTestCase(unittest.TestCase):
         # are not checked again.
         uris = ('a/1.mp3', 'a/2.mp3')
         album = Album('k', uris[0], uris, song('', artist='R').tags)
-        exclude = flt("(Artist == 'r')")
+        exclude = (flt("(Artist == 'r')"),)
         on = Config(mode=Mode.ALBUM, albums=AlbumSettings(filter_songs=True))
         self.assertIsNotNone(album_candidate(ctx(on, exclude=exclude), album))
         off = Config(mode=Mode.ALBUM)
@@ -263,16 +263,16 @@ class SelectTestCase(unittest.TestCase):
 
 class NeededTagsTestCase(unittest.TestCase):
     def test_song_mode(self):
-        self.assertEqual(needed_tags(Config(), None, None), {'artist'})
+        self.assertEqual(needed_tags(Config(), None, ()), {'artist'})
 
     def test_title_falls_back_to_name(self):
         cfg = Config(uniq_tag='title')
-        self.assertEqual(needed_tags(cfg, None, None), {'title', 'name'})
+        self.assertEqual(needed_tags(cfg, None, ()), {'title', 'name'})
 
     def test_album_mode(self):
         cfg = Config(mode=Mode.ALBUM, uniq_tag='genre')
         self.assertEqual(
-            needed_tags(cfg, None, None),
+            needed_tags(cfg, None, ()),
             {
                 'genre',
                 'albumartist',
@@ -287,7 +287,7 @@ class NeededTagsTestCase(unittest.TestCase):
             mode=Mode.ALBUM,
             albums=AlbumSettings(group_tag='date', use_mbid=False),
         )
-        tags = needed_tags(cfg, None, None)
+        tags = needed_tags(cfg, None, ())
         assert tags is not None
         self.assertIn('date', tags)
         self.assertNotIn('musicbrainz_albumid', tags)
@@ -295,13 +295,19 @@ class NeededTagsTestCase(unittest.TestCase):
         cfg = Config(
             mode=Mode.ALBUM, albums=AlbumSettings(split_by_directory=True)
         )
-        tags = needed_tags(cfg, None, None)
+        tags = needed_tags(cfg, None, ())
         assert tags is not None
         self.assertIn('title', tags)
 
     def test_filters(self):
         tags = needed_tags(
-            Config(), flt("(Genre == 'x')"), flt("(Composer == 'y')")
+            Config(),
+            flt("(Genre == 'x')"),
+            (flt("(Composer == 'y')"), flt("(Mood == 'z')")),
         )
-        self.assertEqual(tags, {'artist', 'genre', 'composer'})
-        self.assertIsNone(needed_tags(Config(), None, flt("(any == 'y')")))
+        self.assertEqual(tags, {'artist', 'genre', 'composer', 'mood'})
+        self.assertIsNone(
+            needed_tags(
+                Config(), None, (flt("(Mood == 'z')"), flt("(any == 'y')"))
+            )
+        )

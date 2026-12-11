@@ -40,7 +40,7 @@ class SelectContext:
 def make_context(
     cfg: Config,
     include: Filter | None,
-    exclude: Filter | None,
+    exclude: tuple[Filter, ...],
     now: int,
     last_played: Mapping[str, int],
     hated: frozenset[str],
@@ -69,14 +69,14 @@ def _always(subject: Subject) -> bool:
 
 
 def song_filter(
-    cfg: Config, include: Filter | None, exclude: Filter | None
+    cfg: Config, include: Filter | None, exclude: tuple[Filter, ...]
 ) -> Callable[[Song], bool] | None:
     """The filters as a test of a song's tags and URI, for an album index
     with `filter_songs` in album mode (§7.1); None if songs are not
     filtered."""
     if not (cfg.mode is Mode.ALBUM and cfg.albums.filter_songs):
         return None
-    if include is None and exclude is None:
+    if include is None and not exclude:
         return None
     check = predicate(include, exclude)
 
@@ -93,7 +93,7 @@ def song_subject(song: Song) -> Subject:
 
 
 def needed_tags(
-    cfg: Config, include: Filter | None, exclude: Filter | None
+    cfg: Config, include: Filter | None, exclude: tuple[Filter, ...]
 ) -> frozenset[str] | None:
     """The tags the jukebox reads from MPD with this configuration, or None
     for all of them (a filter using `any`). Asking MPD for only these
@@ -110,7 +110,7 @@ def needed_tags(
             tags.add(cfg.albums.group_tag)
         if cfg.albums.split_by_directory:
             tags.add('title')  # tells disc folders from copies (albums.py)
-    for flt in (include, exclude):
+    for flt in (include, *exclude):
         if flt is not None:
             used = tags_used(flt)
             if used is None:

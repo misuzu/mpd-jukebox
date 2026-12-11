@@ -18,7 +18,7 @@ import calendar
 import enum
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from .model import Tags
@@ -287,13 +287,14 @@ def evaluate(flt: Filter, subject: Subject) -> bool:
 
 
 def predicate(
-    include: Filter | None, exclude: Filter | None
+    include: Filter | None, exclude: Sequence[Filter] = ()
 ) -> Callable[[Subject], bool]:
     """myMPD's check_expression_*: exclude wins over include; no include
-    means include everything."""
+    means include everything. A subject is excluded if any of the exclude
+    filters matches it (§7.1)."""
 
     def check(subject: Subject) -> bool:
-        if exclude is not None and evaluate(exclude, subject):
+        if any(evaluate(flt, subject) for flt in exclude):
             return False
         return include is None or evaluate(include, subject)
 

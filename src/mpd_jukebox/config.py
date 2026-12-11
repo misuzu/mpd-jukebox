@@ -64,7 +64,7 @@ _ALBUM_KEYS = frozenset(
 class Settings:
     config: Config = field(default_factory=Config)
     include: filters.Filter | None = None
-    exclude: filters.Filter | None = None
+    exclude: tuple[filters.Filter, ...] = ()
     mpd: Mapping[str, Any] = field(
         default_factory=lambda: MappingProxyType({})
     )
@@ -119,6 +119,22 @@ def _str(table: Mapping[str, Any], key: str, default: str, where: str) -> str:
     return value
 
 
+def _str_list(
+    table: Mapping[str, Any], key: str, where: str
+) -> tuple[str, ...]:
+    """A string or a list of strings; empty strings are left out."""
+    value = table.get(key, '')
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, list) or not all(
+        isinstance(v, str) for v in value
+    ):
+        raise ConfigError(
+            f'{where}.{key} must be a string or a list of strings'
+        )
+    return tuple(v for v in value if v)
+
+
 def _tag(name: str, where: str) -> str:
     tag = canonical_tag(name)
     if tag is None:
@@ -163,9 +179,18 @@ def parse_config(raw: Mapping[str, Any]) -> Settings:
 
     group_tag = _str(album, 'group_tag', '', al)
     include_text = _str(jukebox, 'filter_include', '', j)
-    exclude_text = _str(jukebox, 'filter_exclude', '', j)
+    exclude_texts = _str_list(jukebox, 'filter_exclude', j)
     include, warn_include = _filter(include_text, 'jukebox.filter_include')
-    exclude, warn_exclude = _filter(exclude_text, 'jukebox.filter_exclude')
+    exclude: list[filters.Filter] = []
+    warn_exclude: tuple[str, ...] = ()
+    for i, text in enumerate(exclude_texts):
+        where = 'jukebox.filter_exclude'
+        if len(exclude_texts) > 1:
+            where = f'{where}[{i}]'
+        flt, warnings = _filter(text, where)
+        if flt is not None:
+            exclude.append(flt)
+        warn_exclude += warnings
 
     config = Config(
         mode=mode,
@@ -175,7 +200,7 @@ def parse_config(raw: Mapping[str, Any]) -> Settings:
         uniq_tag=_tag(_str(jukebox, 'uniq_tag', 'Artist', j), 'uniq_tag'),
         ignore_hated=_bool(jukebox, 'ignore_hated', False, j),
         filter_include=include_text,
-        filter_exclude=exclude_text,
+        filter_exclude=exclude_texts,
         min_song_duration=_int(jukebox, 'min_song_duration', 0, 0, INT_MAX, j),
         max_song_duration=_int(jukebox, 'max_song_duration', 0, 0, INT_MAX, j),
         min_album_tracks=_int(jukebox, 'min_album_tracks', 0, 0, 999, j),
@@ -213,7 +238,7 @@ def parse_config(raw: Mapping[str, Any]) -> Settings:
     return Settings(
         config=config,
         include=include,
-        exclude=exclude,
+        exclude=tuple(exclude),
         mpd=MappingProxyType(dict(mpd)),
         state_file=state_file or None,
         warnings=warn_include + warn_exclude,
@@ -231,6 +256,12 @@ def read_config_file(path: str | None) -> Settings:
     return parse_config(raw)
 
 
+def _one_or_list(texts: tuple[str, ...]) -> str | list[str]:
+    if len(texts) <= 1:
+        return texts[0] if texts else ''
+    return list(texts)
+
+
 def fingerprint(config: Config) -> str:
     """A hash of the settings that make a saved jukebox queue stale
     (myMPD clears the queue when any of them changes, §1.10)."""
@@ -241,7 +272,9 @@ def fingerprint(config: Config) -> str:
         'last_played': config.last_played_hours,
         'ignore_hated': config.ignore_hated,
         'filter_include': config.filter_include,
-        'filter_exclude': config.filter_exclude,
+        # A single filter as a string, as before lists were allowed, so
+        # that it keeps its fingerprint.
+        'filter_exclude': _one_or_list(config.filter_exclude),
         'min_song_duration': config.min_song_duration,
         'max_song_duration': config.max_song_duration,
         'min_album_tracks': config.min_album_tracks,

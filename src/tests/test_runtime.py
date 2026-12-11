@@ -612,9 +612,14 @@ class RefillerTestCase(unittest.IsolatedAsyncioTestCase):
                 t('J/S/1.mp3', 'Song', '1'),
                 t('J/S/2.mp3', 'Song (live)', '2'),
                 t('J/O/1.mp3', 'Other (live)', '1'),
+                # Dropped by the second filter, on its Album tag.
+                track('J/L/1.mp3', artist='R', album='S Live', title='Song'),
             ]
         )
-        exclude = "(file =~ '^j/') AND (Title contains 'live')"
+        exclude = [
+            "(file =~ '^j/') AND (Title contains 'live')",
+            "(file =~ '^j/') AND (Album contains 'live')",
+        ]
         settings = parse_config(
             {
                 'jukebox': {'mode': 'album', 'filter_exclude': exclude},

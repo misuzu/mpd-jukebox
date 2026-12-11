@@ -35,7 +35,7 @@ paths are relative to its `src/`.
 | `last_played` | `24` (hours) | Skip songs whose `lastPlayed` sticker falls inside this window (0..5000) |
 | `uniq_tag` | `Artist` | A single tag whose value must not repeat across the queue, recent history and new picks |
 | `ignore_hated` | `false` | Skip songs that have the sticker `like == 0` |
-| `filter_include` / `filter_exclude` | `""` | MPD-style filter expressions; exclude wins over include |
+| `filter_include` / `filter_exclude` | `""` | MPD-style filter expressions; exclude wins over include. `filter_exclude` may be a list (§7.1) |
 | `min_song_duration` / `max_song_duration` | `0` | Strict bounds, `0` means no limit (`dur > min`, `dur < max`) |
 | `autostart` | `true` | Run the jukebox on connect if the MPD queue is empty |
 
@@ -752,7 +752,7 @@ last_played = 24           # hours
 uniq_tag = "Artist"
 ignore_hated = false
 filter_include = ""
-filter_exclude = ""
+filter_exclude = ""        # or a list of filters: any match excludes (§7.1)
 min_song_duration = 0
 max_song_duration = 0
 min_album_tracks = 0       # album mode: albums with fewer songs are not picked (§7.1); 0 = no minimum
@@ -1168,6 +1168,19 @@ same suite, and `nix flake check` adds the VM test of §5.7.
     `filter_exclude` for instrumental and karaoke versions under two
     folders (`(file =~ '^(a|b)/') AND (Title =~ ...)`) drops 434 songs
     from albums, and 20 albums that had nothing else.
+
+14. **A list of exclude filters** (`[jukebox] filter_exclude` as a list
+    of strings). The filter language has no `OR` (item 2), so a rule such
+    as "under these folders, with this word in the title or in the album"
+    needs two filters. A song (or album) is excluded if any filter in the
+    list matches it. Each entry is an ordinary myMPD expression, and a
+    single string works as before; an entry that does not parse is
+    ignored with a warning naming its index, fuzzy `~~` in any entry is a
+    config error, and empty entries are left out. A single filter keeps
+    its fingerprint, as a string, so a configuration written before lists
+    keeps its saved picks. `filter_include` stays a single string: in
+    song mode it is sent to MPD's `search`, which would need one search
+    per entry.
 
 ### 7.2 Kept as in myMPD, on purpose
 

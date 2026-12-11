@@ -121,7 +121,7 @@ min_song_duration = 0       # seconds, exclusive; 0 = no limit
 max_song_duration = 0       # seconds, exclusive; 0 = no limit
 min_album_tracks = 0        # album mode: skip albums with fewer songs; 0 = no limit
 filter_include = ""         # e.g. "(Genre == 'Rock')"
-filter_exclude = ""         # e.g. "((Genre == 'Christmas') AND (Artist != 'Mariah'))"
+filter_exclude = ""         # e.g. "((Genre == 'Christmas') AND (Artist != 'Mariah'))", or a list
 
 [jukebox.advanced]
 queue_length_song = 100     # songs picked in advance, 10–1000
@@ -189,6 +189,15 @@ discards the songs picked in advance at the next start, as myMPD does.
   Comparisons ignore case and accents. A filter that doesn't parse is
   ignored with a warning, as in myMPD. Fuzzy matching (`~~`) is not
   supported and is an error.
+  `filter_exclude` can also be a list, which excludes what any of its
+  filters matches, for rules that would need `OR` across tags:
+
+  ```toml
+  filter_exclude = [
+    "(file =~ '^Rock/') AND (Title =~ 'live|demo')",
+    "(file =~ '^Rock/') AND (Album =~ 'live|demo')",
+  ]
+  ```
 
 ## NixOS module
 

@@ -99,7 +99,7 @@ class Config:
     uniq_tag: str = 'artist'
     ignore_hated: bool = False
     filter_include: str = ''
-    filter_exclude: str = ''
+    filter_exclude: tuple[str, ...] = ()
     min_song_duration: int = 0
     max_song_duration: int = 0
     min_album_tracks: int = 0

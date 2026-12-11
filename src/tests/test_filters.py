@@ -159,20 +159,29 @@ class PredicateTestCase(unittest.TestCase):
         return result
 
     def test_no_filters_include_all(self):
-        self.assertTrue(filters.predicate(None, None)(self.rock))
+        self.assertTrue(filters.predicate(None)(self.rock))
 
     def test_include(self):
-        check = filters.predicate(self.flt("(Genre == 'rock')"), None)
+        check = filters.predicate(self.flt("(Genre == 'rock')"))
         self.assertTrue(check(self.rock))
         self.assertFalse(check(self.pop))
 
     def test_exclude_wins(self):
         check = filters.predicate(
-            self.flt("(Genre == 'rock')"), self.flt("(Artist == 'a')")
+            self.flt("(Genre == 'rock')"), (self.flt("(Artist == 'a')"),)
         )
         self.assertFalse(check(self.rock))
-        check = filters.predicate(None, self.flt("(Artist == 'a')"))
+        check = filters.predicate(None, (self.flt("(Artist == 'a')"),))
         self.assertTrue(check(self.pop))
+
+    def test_any_exclude_filter_excludes(self):
+        check = filters.predicate(
+            None,
+            (self.flt("(Artist == 'a')"), self.flt("(Genre == 'pop')")),
+        )
+        self.assertFalse(check(self.rock))
+        self.assertFalse(check(self.pop))
+        self.assertTrue(check(subject(genre='Jazz', artist='C')))
 
 
 class TagsUsedTestCase(unittest.TestCase):
