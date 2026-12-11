@@ -63,17 +63,44 @@ def parse_time(value: Any) -> int:
     return int(parsed.timestamp())
 
 
-def song_from_mpd(obj: Mapping[str, Any]) -> Song | None:
+# Each tag name as one string object, shared by every song's tags.
+_TAG_NAMES = {name: name for name in MPD_TAGS}
+
+
+class Interner:
+    """Shares equal tag values, and equal tuples of them, between the songs
+    of one library read. The songs of an album repeat its artist, album and
+    album ID; sharing them saves about a quarter of the memory of a
+    library's songs (§4.5)."""
+
+    def __init__(self) -> None:
+        self._seen: dict[Any, Any] = {}
+
+    def values(self, values: tuple[str, ...]) -> tuple[str, ...]:
+        seen = self._seen
+        found = seen.get(values)
+        if found is None:
+            found = seen[values] = tuple(seen.setdefault(v, v) for v in values)
+        return found
+
+
+def song_from_mpd(
+    obj: Mapping[str, Any], interner: Interner | None = None
+) -> Song | None:
     uri = obj.get('file')
     if not uri:
         return None
-    tags = {
-        key: tuple(str(v) for v in value)
-        if isinstance(value, list)
-        else (str(value),)
-        for key, value in obj.items()
-        if key in MPD_TAGS
-    }
+    tags = {}
+    for key, value in obj.items():
+        name = _TAG_NAMES.get(key)
+        if name is None:
+            continue
+        values = (
+            tuple(str(v) for v in value)
+            if isinstance(value, list)
+            else (str(value),)
+        )
+        tags[name] = values if interner is None else interner.values(values)
     duration = obj.get('duration', obj.get('time'))
     return Song(
         uri=_text(uri),
@@ -85,8 +112,11 @@ def song_from_mpd(obj: Mapping[str, Any]) -> Song | None:
     )
 
 
-def songs_from_mpd(objs: Sequence[Mapping[str, Any]]) -> tuple[Song, ...]:
-    return tuple(s for s in map(song_from_mpd, objs) if s is not None)
+def songs_from_mpd(
+    objs: Sequence[Mapping[str, Any]], interner: Interner | None = None
+) -> tuple[Song, ...]:
+    songs = (song_from_mpd(obj, interner) for obj in objs)
+    return tuple(s for s in songs if s is not None)
 
 
 def status_from_mpd(
@@ -185,10 +215,13 @@ class MpdIO:
             return None
         return found[0] if found else None
 
-    async def search_all(self, start: int, end: int) -> tuple[Song, ...]:
+    async def search_all(
+        self, start: int, end: int, interner: Interner | None = None
+    ) -> tuple[Song, ...]:
         """Every song of the database, one window at a time."""
         return songs_from_mpd(
-            await self.client.search('file', '', 'window', f'{start}:{end}')
+            await self.client.search('file', '', 'window', f'{start}:{end}'),
+            interner,
         )
 
     async def search(

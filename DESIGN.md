@@ -425,6 +425,13 @@ the `lastPlayed` stickers of 8,400 played songs, about 380 bytes per
   and every reconnect. Refills, adds and checks reuse the index while its
   generation is current, and callers that need it while it is being built
   share that build, so a start or a reconnect reads the library once.
+  While the index is built, every song is held in memory; the songs of a
+  read share equal tag values and tag names (`mpd_io.Interner`), as the
+  songs of an album repeat its artist, album and album ID. On a library
+  of 56,000 songs this brings the daemon from 144 MB to 104 MB with a
+  filter using `any`, and from 121 MB to 95 MB without. A new index
+  drops the URI map of the old one (`compilations`), so the old index
+  is freed.
 - **Album checks** do not need a current index. With a stale one, the songs
   of each picked album are looked up (`find file`, a few hundred small
   queries for 25 albums); only if a picked album changed, or is missing

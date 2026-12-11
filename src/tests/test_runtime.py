@@ -596,6 +596,12 @@ class RefillerTestCase(unittest.IsolatedAsyncioTestCase):
         # The URI map is built once per index.
         await refiller.refill(io, effect, 1000)
         self.assertIs(refiller._album_of(index), refiller._album_of(index))
+        # A new index drops the map of the old one, and the old index with
+        # it.
+        refiller.invalidate()
+        new_index = await refiller.album_index(io)
+        self.assertIsNot(new_index, index)
+        self.assertIsNone(refiller._album_of_cache)
 
     async def test_filter_songs_in_album_mode(self):
         def t(uri, title, n):

@@ -5,6 +5,7 @@ from mpd.base import CommandError
 from mpd_jukebox.model import PlayState
 from mpd_jukebox.mpd_io import (
     FatalMpdError,
+    Interner,
     MpdIO,
     parse_time,
     song_from_mpd,
@@ -36,6 +37,28 @@ class ParseTestCase(unittest.TestCase):
         self.assertEqual(s.duration, 187.5)
         self.assertEqual(s.prio, 3)
         self.assertEqual(s.last_modified, 1704164645)
+
+    def test_interner_shares_strings(self):
+        interner = Interner()
+
+        def parse(uri, title):
+            # New string objects, as python-mpd2 makes for each song.
+            obj = {'file': uri, 'Artist': 'x'}
+            obj['ARTIST'.lower()] = 'ab'.upper()
+            obj['title'] = title
+            s = song_from_mpd(obj, interner)
+            assert s is not None
+            return s
+
+        a, b = parse('a.mp3', 'One'), parse('b.mp3', ['Two', 'AB'])
+        self.assertEqual(b.tags['title'], ('Two', 'AB'))
+        self.assertIs(a.tags['artist'], b.tags['artist'])
+        self.assertIs(a.tags['artist'][0], b.tags['title'][1])
+        # Tag names are shared too; unknown keys are still dropped.
+        (name_a,) = (k for k in a.tags if k == 'artist')
+        (name_b,) = (k for k in b.tags if k == 'artist')
+        self.assertIs(name_a, name_b)
+        self.assertNotIn('Artist', a.tags)
 
     def test_song_old_time_and_missing_file(self):
         s = song_from_mpd({'file': 'a', 'time': '120'})

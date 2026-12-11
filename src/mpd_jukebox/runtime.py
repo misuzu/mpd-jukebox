@@ -28,7 +28,7 @@ from .constraints import (
     uniq_context,
 )
 from .model import DATABASE, Album, Config, Entry, Mode, Song
-from .mpd_io import WINDOW, FatalMpdError, MpdIO, check_fatal
+from .mpd_io import WINDOW, FatalMpdError, Interner, MpdIO, check_fatal
 from .select import (
     Filled,
     Reservoir,
@@ -254,9 +254,10 @@ class Refiller:
 
     async def _build(self, io: MpdIO, generation: int) -> Mapping[str, Album]:
         songs: list[Song] = []
+        interner = Interner()
         start = 0
         while True:
-            batch = await io.search_all(start, start + WINDOW)
+            batch = await io.search_all(start, start + WINDOW, interner)
             songs.extend(batch)
             if len(batch) < WINDOW:
                 break
@@ -270,6 +271,8 @@ class Refiller:
         if generation >= self._albums_generation:
             self.albums = index
             self._albums_generation = generation
+            # The URI map of the old index would keep that index alive.
+            self._album_of_cache = None
         return index
 
 
